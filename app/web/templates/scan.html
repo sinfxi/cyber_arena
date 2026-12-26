@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}اسکن هدف | Cyber Arena{% endblock %}
+{% block content %}
+
+{% if notice %}<div class="notice {{ 'ok' if notice_ok else 'fail' }}">{{ notice }}</div>{% endif %}
+{% if error %}<div class="notice fail">{{ error }}</div>{% endif %}
+
+<div class="card">
+  <h2>🔍 اسکن هدف</h2>
+  <form class="inline" method="get" action="/scan">
+    <select name="target" required>
+      <option value="">انتخاب از اعضای گروه…</option>
+      {% for m in members %}
+      <option value="{{ m.id }}" {% if info and info.id == m.id %}selected{% endif %}>{{ m.display }} | L{{ m.level }} | {{ m.team_fa }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">اسکن</button>
+  </form>
+  <form class="inline" method="get" action="/scan" style="margin-top:8px;">
+    <input type="text" name="target" value="{{ target_query }}" inputmode="numeric" placeholder="یا ID عددی هدف" required>
+    <button type="submit" class="ghost">اسکن با ID</button>
+  </form>
+</div>
+
+{% if info %}
+<div class="card">
+  <h2>🎯 نتیجه اسکن: {{ info.display }}</h2>
+  <div class="grid">
+    <div class="stat"><div class="label">تیم</div><div class="value">{{ info.team_fa }}</div></div>
+    <div class="stat"><div class="label">سطح</div><div class="value">L{{ info.level }}</div></div>
+    <div class="stat"><div class="label">سپر</div>
+      <div class="value {{ 'warn' if info.has_shield else '' }}">{{ 'دارد' if info.has_shield else 'ندارد' }}{% if info.has_shield %} — {{ info.shield_pct }}{% endif %}</div></div>
+    <div class="stat"><div class="label">دیوار آتش / ردیاب</div><div class="value">L{{ info.firewall }} / L{{ info.tracker }}</div></div>
+    <div class="stat"><div class="label">وضعیت</div><div class="value">{{ 'آنلاین' if info.online else 'آفلاین' }}</div></div>
+    <div class="stat"><div class="label">Heat هدف</div><div class="value">{{ info.heat }}/100</div></div>
+  </div>
+  {% if info.blocked %}<div class="notice fail">🚔 این هکر از قبل توسط پلیس مسدود شده است.</div>{% endif %}
+  <div class="kv"><span>ID عددی</span><span><code>{{ info.id }}</code></span></div>
+</div>
+
+{% if user.team != 'hacker' %}
+<div class="card"><p class="muted">برای شروع حمله باید تیم تو «هکر» باشد. پلیس فقط با دستور <code>/block</code> در گروه هکرها را مسدود می‌کند.</p></div>
+{% elif actions %}
+<div class="card">
+  <h2>💣 شروع حمله</h2>
+  <form method="post" action="/attack" class="inline">
+    <input type="hidden" name="target_id" value="{{ info.id }}">
+    <select name="action" required>
+      {% for a in actions %}
+      <option value="{{ a.key }}" {% if not a.allowed %}disabled{% endif %}>
+        {{ a.fa }} | هزینه {{ a.cost }}B | XP +{{ a.xp }} | موفقیت ≈{{ a.est }}٪{% if not a.allowed %} (از سطح {{ a.min_level }}){% endif %}
+      </option>
+      {% endfor %}
+    </select>
+    {% if inventory %}
+    <select name="malware">
+      <option value="">بدون بدافزار</option>
+      {% for item, qty in inventory.items() %}
+      <option value="{{ item }}">{{ rules.SHOP[item].fa }} ({{ qty }}) — {{ rules.SHOP[item].desc }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <button type="submit">شروع حمله</button>
+  </form>
+  <p class="muted">موفقیت تقریبی با احتساب سپر، دیوار آتش، CPU و گرمای فعلی سرور تو محاسبه شده است. هزینه حمله در هر صورت کم می‌شود.</p>
+  {% if user.heat >= rules.HEAT_MAX %}<div class="notice fail">سرور داغ است. اول با فروشگاه ربات خنک‌کننده بخر.</div>{% endif %}
+  {% if blocked_until %}<div class="notice fail">سیستم تو توسط پلیس قفل است تا {{ fmt_time(blocked_until, '%H:%M') }}.</div>{% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}داشبورد | Cyber Arena{% endblock %}
+{% block content %}
+
+{% if mining_gain %}
+<div class="notice ok">⚡ راکتور: +{{ mining_gain }} بایت استخراج شد.</div>
+{% endif %}
+{% if blocked_until %}
+<div class="notice fail">🚔 سیستم تو توسط پلیس قفل است تا {{ fmt_time(blocked_until, '%H:%M') }}.</div>
+{% endif %}
+{% if muted_until %}
+<div class="notice fail">⛔ محدودیت چت گروه تا {{ fmt_time(muted_until, '%H:%M') }}.</div>
+{% endif %}
+
+<div class="grid">
+  <div class="card stat"><div class="label">ثروت</div><div class="value big">{{ wealth }}</div><div class="hint">بایت + ارزش دارایی‌ها</div></div>
+  <div class="card stat"><div class="label">بایت (موجودی)</div><div class="value">{{ user.bytes }}</div><div class="hint">واحد پول بازی</div></div>
+  <div class="card stat"><div class="label">سطح</div><div class="value">L{{ user.level }}</div>
+    <div class="hint">XP {{ user.xp }}{% if xp_next %} / {{ xp_next }}{% else %} (MAX){% endif %}</div></div>
+  <div class="card stat"><div class="label">امتیاز</div><div class="value">{{ user.points }}</div><div class="hint">تیم: {{ team_fa }}</div></div>
+</div>
+
+<div class="row">
+  <div class="card">
+    <h2>🔥 دمای سرور (Heat)</h2>
+    <div class="value" style="font-size:22px;">{{ user.heat }} / 100</div>
+    <div class="bar {% if user.heat >= rules.HEAT_HOT %}hot{% endif %}"><span style="width:{{ user.heat }}%"></span></div>
+    <p class="muted">از {{ rules.HEAT_HOT }} به بالا حمله‌ها ضعیف می‌شوند. از ۱۰۰ بالاتر نمی‌رود؛ خنک‌کننده بخر.</p>
+  </div>
+  <div class="card">
+    <h2>🛡 دیوار آتش</h2>
+    <div class="kv"><span>سپر</span><span>{{ shield_label }}</span></div>
+    <div class="kv"><span>دیوار آتش کارگاه</span><span>سطح {{ workshop.firewall }}</span></div>
+    <div class="kv"><span>مزیت تیم پلیس</span><span>{% if user.team == 'police' %}+10٪{% else %}—{% endif %}</span></div>
+    <div class="kv"><span>جلوگیری از هک</span><span>{{ defense_pct }}٪</span></div>
+    <div class="bar"><span style="width:{{ defense_pct }}%"></span></div>
+  </div>
+  <div class="card">
+    <h2>📡 راکتور استخراج بایت</h2>
+    <div class="kv"><span>تولید زنده</span><span>{{ reactor_rate }} بایت / ساعت</span></div>
+    <div class="kv"><span>سطح راکتور</span><span>L{{ user.reactor_level }}</span></div>
+    <div class="kv"><span>آخرین استخراج</span><span>{{ fmt_time(user.last_mined_at, '%H:%M') }}</span></div>
+    <div class="kv"><span>استخراج بعدی</span><span>{% if reactor_next_min > 0 %}{{ reactor_next_min }} دقیقه دیگر{% else %}به‌زودی{% endif %}</span></div>
+    <div class="kv"><span>خنک‌کننده کارگاه</span><span>L{{ workshop.cooler }} (-{{ workshop.cooler * 5 }} دما/ساعت)</span></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>🛠 کارگاه سرورسازی</h2>
+  <table>
+    <tr><th>قطعه</th><th>سطح</th><th>اثر هر سطح</th></tr>
+    {% for part, cfg in rules.WORKSHOP_PARTS.items() %}
+    <tr><td>{{ cfg.fa }}</td><td>L{{ parts[part] }}</td><td class="muted">{{ cfg.effect }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted">عملیات موفق: {{ user.hacks_ok }} | برد: {{ user.wins }} | باخت: {{ user.hacks_fail }} | باخت پیاپی: {{ user.consecutive_losses }}/{{ rules.LOSS_STREAK_LIMIT }}</p>
+</div>
+
+<div class="card">
+  <h2>🔍 اسکن هدف و شروع حمله</h2>
+  <form class="inline" method="get" action="/scan">
+    <select name="target" required>
+      <option value="">انتخاب از اعضای گروه…</option>
+      {% for m in members %}
+      <option value="{{ m.id }}">{{ m.display }} | L{{ m.level }} | {{ m.team_fa }} | {{ 'آنلاین' if m.online else 'آفلاین' }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">اسکن هدف</button>
+  </form>
+  <form class="inline" method="get" action="/scan" style="margin-top:8px;">
+    <input type="text" name="target" inputmode="numeric" placeholder="یا ID عددی هدف" required>
+    <button type="submit" class="ghost">اسکن با ID</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>💥 تاریخچه هک‌های موفق</h2>
+  {% if history %}
+  <table>
+    <tr><th>زمان</th><th>عملیات</th><th>هدف</th><th>XP</th><th>بایت</th></tr>
+    {% for h in history %}
+    <tr>
+      <td class="muted">{{ fmt_time(h.when) }}</td>
+      <td>{{ h.action_fa }}</td>
+      <td>{{ h.target }}</td>
+      <td>+{{ h.xp }}</td>
+      <td>{% if h.action == 'block' %}—{% else %}+{{ h.gain }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">هنوز هک موفقی ثبت نشده است.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>👥 اعضای گروه{% if user.group_title %} «{{ user.group_title }}»{% endif %}</h2>
+  {% if members %}
+  <table>
+    <tr><th>ID عددی</th><th>نام کاربری</th><th>سطح</th><th>تیم</th><th>وضعیت</th><th>آخرین آنلاین</th><th></th></tr>
+    {% for m in members %}
+    <tr>
+      <td><code>{{ m.id }}</code></td>
+      <td>{% if m.username %}<a href="https://t.me/{{ m.username }}" target="_blank" rel="noopener">@{{ m.username }}</a>{% else %}{{ m.display }}{% endif %}</td>
+      <td>L{{ m.level }}</td>
+      <td>{{ m.team_fa }}</td>
+      <td><span class="tag {{ 'on' if m.online else 'off' }}">{{ 'آنلاین' if m.online else 'آفلاین' }}</span></td>
+      <td class="muted">{{ fmt_time(m.last_seen) }}</td>
+      <td><a href="/scan?target={{ m.id }}">اسکن</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">هنوز عضوی ثبت نشده است. ربات را در گروه اضافه کن و اعضا در گروه پیام بدهند.</p>
+  {% endif %}
+</div>
+
+{% endblock %}
