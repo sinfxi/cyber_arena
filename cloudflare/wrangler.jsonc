@@ -1,0 +1,31 @@
+{
+  "name": "cyber-arena",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    // آدرس عمومی همین Worker برای لینک ورود پنل
+    "PANEL_BASE_URL": "https://cyber-arena.99lq9ohj-kfshcd.workers.dev"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ARENA",
+        "class_name": "Arena"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["Arena"]
+    }
+  ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  }
+}
