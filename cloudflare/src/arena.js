@@ -44,6 +44,15 @@ export class Arena extends DurableObject {
       await runCron(this.env, this.db, body.minute ?? -1);
       return new Response("ok");
     }
+    if (url.pathname === "/__health") {
+      try {
+        const row = this.sql.exec("SELECT 1 AS ok").toArray()[0];
+        const dbOk = row?.ok === 1;
+        return Response.json({ok: dbOk, db: dbOk ? "ok" : "error"}, {status: dbOk ? 200 : 503});
+      } catch (e) {
+        return Response.json({ok: false, db: "error", error: String(e?.message || e)}, {status: 503});
+      }
+    }
     if (url.pathname.startsWith("/tg/")) {
       return handleTelegram(this.env, this.db, request, url);
     }
