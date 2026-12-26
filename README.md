@@ -295,6 +295,43 @@ python -m venv .venv
 - برای PostgreSQL: `pip install "psycopg[binary]"` و `DATABASE_URL=postgresql+psycopg://user:pass@host:5432/cyber_arena`.
 - اگر ویندوز خطای `winerror 10013` داد، آن پورت در محدوده رزروشده ویندوز است؛ `WEB_PORT` را عوض کنید (مثلاً 14918).
 
+## استقرار روی GitHub و کلاودفلر
+
+- مخزن گیت‌هاب: <https://github.com/sinfxi/cyber_arena>
+- نسخه زنده روی کلاودفلر: <https://cyber-arena.99lq9ohj-kfshcd.workers.dev>
+
+### چرا نسخه جدا در `cloudflare/`؟
+Cloudflare Workers نمی‌تواند ربات Python با long polling، SQLAlchemy و APScheduler را اجرا کند. بنابراین همان بازی در `cloudflare/` با JavaScript پیاده شد:
+
+| بخش | پیاده‌سازی روی Cloudflare |
+|---|---|
+| ذخیره‌سازی | یک Durable Object به نام `Arena` با SQLite داخلی (همه وضعیت بازی، بدون نیاز به D1) |
+| ربات | Webhook روی `/tg/<secret>`؛ همان دستورها و دکمه‌ها؛ محدودیت گروه با `restrictChatMember` |
+| زمان‌بندی | Cron هر دقیقه: رفع محدودیت ۲۰ دقیقه‌ای، استخراج ساعتی راکتور (دقیقه ۰)، حمله NPC (دقیقه ۵) |
+| پنل | همان داشبورد، اسکن، حمله و ورود با لینک یک‌بارمصرف `/panel` |
+| قوانین | `cloudflare/src/rules.js` هم‌ارز `app/game/rules.py`؛ منطق در `cloudflare/src/engine.js` |
+
+فایل‌ها: `wrangler.jsonc`, `schema.sql`, `src/{index,arena,cron,engine,rules,schema,telegram,panel}.js`, `scripts/logic_test.mjs`.
+
+### راه‌اندازی ربات روی نسخه کلاودفلر
+1. در `@BotFather` ربات بسازید، با `/setprivacy` گزینه Disable را بزنید، و ربات را در گروه **ادمین** کنید (اجازه محدود کردن اعضا).
+2. توکن را secret کنید (از پوشه `cloudflare/`):
+   ```bash
+   npx wrangler secret put BOT_TOKEN
+   ```
+3. Worker هر ۱۰ دقیقه وبهوک تلگرام را خودش روی آدرس خودش تنظیم می‌کند. بعد در گروه `/start` بزنید و در چت خصوصی `/panel` برای ورود به پنل.
+4. اگر دامنه یا نام Worker عوض شد، `PANEL_BASE_URL` را در `wrangler.jsonc` به‌روز و دوباره deploy کنید.
+
+`SESSION_SECRET` (کلید امضای کوکی پنل) به‌صورت secret روی Worker ست شده است. راز وبهوک از همین مقدار مشتق می‌شود.
+
+### deploy مجدد و تست
+```bash
+cd cloudflare
+npx wrangler deploy                 # انتشار Worker
+node scripts/logic_test.mjs         # تست منطق بازی، ربات، پنل و cron (بدون توکن تلگرام)
+```
+`logic_test.mjs` با SQLite داخلی Node و یک Telegram Bot API جعلی اجرا می‌شود (۸۶ بررسی: تیم‌ها، حمله، سپر، فروشگاه، کارگاه، راکتور، انتقال بایت، مسدودسازی پلیس، ۲۰ باخت پیاپی، وبهوک ربات، جریان کامل پنل و cron).
+
 ## تست دود
 
 ```bash
